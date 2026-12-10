@@ -1,9 +1,9 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Admin</title>
-<style>body{font-family:system-ui,Arial,sans-serif;margin:0;background:#f4f1ec}header{background:#1c0f08;color:#fff;padding:12px 5%;display:flex;gap:8px;align-items:center;flex-wrap:wrap}header b{margin-right:auto}
+<style>[hidden]{display:none!important}body{font-family:system-ui,Arial,sans-serif;margin:0;background:#f4f1ec}header{background:#1c0f08;color:#fff;padding:12px 5%;display:flex;gap:8px;align-items:center;flex-wrap:wrap}header b{margin-right:auto}
 button{padding:8px 14px;border:0;border-radius:6px;background:#b3261e;color:#fff;cursor:pointer}button.t{background:#444}button.on{background:#f4b400;color:#000}
-main{max-width:900px;margin:20px auto;padding:0 12px}.c{background:#fff;border-radius:10px;padding:14px;margin-bottom:12px}input,select{padding:8px;border:1px solid #ccc;border-radius:6px}
-#login{max-width:320px;margin:80px auto;display:grid;gap:10px}input[type=number]{width:90px}</style></head><body>
+main{max-width:900px;margin:20px auto;padding:0 12px}.c{background:#fff;border-radius:10px;padding:14px;margin-bottom:12px}input,select{padding:8px;border:1px solid #ccc;border-radius:6px;margin:2px}
+#login{max-width:320px;margin:80px auto;display:grid;gap:10px}input[type=number]{width:90px}.add{border:2px dashed #b3261e}.add button{background:#1a7f37}</style></head><body>
 <div id="login"><h2>Admin login</h2><input id="pw" type="password" placeholder="Password"><button id="in">Login</button><p id="err" style="color:#b3261e"></p></div>
 <div id="app" hidden><header><b>Yahya Admin</b><button class="t" data-t="orders">Orders</button><button class="t" data-t="messages">Messages</button><button class="t" data-t="menu">Menu &amp; Prices</button></header><main id="out"></main></div>
 <script>
@@ -12,15 +12,18 @@ const esc=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",
 async function api(a,body){const r=await fetch("/api/admin?a="+a,{method:"POST",headers:{"Content-Type":"application/json","x-admin-password":pw},body:JSON.stringify(body||{})});const d=await r.json();if(!r.ok)throw new Error(d.error);return d}
 async function load(){try{const d=await api(tab);sessionStorage.pw=pw;$("#login").hidden=true;$("#app").hidden=false;
 document.querySelectorAll("[data-t]").forEach(b=>b.classList.toggle("on",b.dataset.t==tab));
-$("#out").innerHTML=d.length?d.map(tab=="orders"?O:tab=="messages"?M:I).join(""):"<p>Nothing here yet.</p>"}
+$("#out").innerHTML=tab=="menu"?F(d)+d.map(I).join(""):(d.length?d.map(tab=="orders"?O:M).join(""):"<p>Nothing here yet.</p>")}
 catch(e){$("#login").hidden=false;$("#app").hidden=true;$("#err").textContent=pw?e.message:""}}
 const O=o=>`<div class="c"><b>#${o.id}</b> ${new Date(o.created_at).toLocaleString()} <select data-s="${o.id}">${ST.map(s=>`<option${s==o.status?" selected":""}>${s}</option>`).join("")}</select><p>${esc(o.name)} | ${esc(o.phone)}<br>${esc(o.address)}${o.notes?"<br><i>"+esc(o.notes)+"</i>":""}</p><ul>${o.items.map(i=>`<li>${i.qty} x ${esc(i.name)}</li>`).join("")}</ul><b>Rs ${o.total}</b></div>`;
 const M=m=>`<div class="c"><b>${esc(m.name)}</b> (${esc(m.contact)}) <small>${new Date(m.created_at).toLocaleString()}</small><p>${esc(m.message)}</p></div>`;
 const I=m=>`<div class="c"><b>${esc(m.name)} ${esc(m.variant)}</b> <small>${esc(m.category)}</small> Rs <input type="number" value="${m.price}"> <label><input type="checkbox"${m.active?" checked":""}> visible</label> <button data-save="${esc(m.id)}">Save</button></div>`;
+const F=d=>`<div class="c add"><b>+ Add new item</b><br><datalist id="cats">${[...new Set(d.map(x=>x.category).filter(Boolean))].map(c=>`<option value="${esc(c)}">`).join("")}</datalist><input id="a_cat" list="cats" placeholder="Category"> <input id="a_name" placeholder="Name"> <input id="a_var" placeholder="Variant (optional, e.g. Half)"> <input id="a_desc" placeholder="Description (optional)"> Rs <input id="a_price" type="number" placeholder="Price"> <button data-add="1">+ Add</button></div>`;
 $("#in").onclick=()=>{pw=$("#pw").value;load()};
 document.querySelector("header").onclick=e=>{if(e.target.dataset.t){tab=e.target.dataset.t;load()}};
 $("#out").onchange=e=>{if(e.target.dataset.s)api("status",{id:+e.target.dataset.s,status:e.target.value}).catch(x=>alert(x.message))};
-$("#out").onclick=async e=>{const id=e.target.dataset.save;if(!id)return;const r=e.target.parentElement;
+$("#out").onclick=async e=>{
+if(e.target.dataset.add){try{await api("add",{category:$("#a_cat").value,name:$("#a_name").value,variant:$("#a_var").value,description:$("#a_desc").value,price:$("#a_price").value});await load()}catch(x){alert(x.message)}return}
+const id=e.target.dataset.save;if(!id)return;const r=e.target.parentElement;
 try{await api("item",{id,price:r.querySelector("[type=number]").value,active:r.querySelector("[type=checkbox]").checked});e.target.textContent="Saved";setTimeout(()=>e.target.textContent="Save",1200)}catch(x){alert(x.message)}};
 setInterval(()=>{if(tab=="orders"&&!$("#app").hidden)load()},30000);if(pw)load();
 </script></body></html>
